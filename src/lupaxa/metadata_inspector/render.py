@@ -8,16 +8,7 @@ import io
 import json
 from collections.abc import Iterable
 
-from .models import (
-    CLASSIFICATION_DISCLAIMER,
-    CLASSIFICATIONS,
-    COMPARE_DISCLAIMER,
-    DISCLAIMER,
-    SCHEMA_VERSION,
-    CleanResult,
-    Finding,
-    Inspection,
-)
+from .models import CLASSIFICATION_DISCLAIMER, CLASSIFICATIONS, COMPARE_DISCLAIMER, DISCLAIMER, SCHEMA_VERSION, CleanResult, Finding, Inspection
 from .sanitize import display_value
 
 _COLOURS = {
@@ -27,9 +18,7 @@ _COLOURS = {
     "informational": "\033[2m",
 }
 _RESET = "\033[0m"
-_SOUNDTRACK = (
-    " Removing metadata does not remove identifying information in the picture or the soundtrack."
-)
+_SOUNDTRACK = " Removing metadata does not remove identifying information in the picture or the soundtrack."
 
 
 def inspection_disclaimer(image_format: str) -> str:
@@ -48,10 +37,7 @@ def media_fact_lines(inspection: Inspection) -> list[str]:
     if facts.video_codec is not None:
         lines.append(f"Video codec: {facts.video_codec}")
     for track in facts.audio_tracks:
-        lines.append(
-            f"Audio: {track.get('codec')}, {track.get('channels')} channels, "
-            f"{track.get('sample_rate')} Hz"
-        )
+        lines.append(f"Audio: {track.get('codec')}, {track.get('channels')} channels, {track.get('sample_rate')} Hz")
     return lines
 
 
@@ -104,18 +90,9 @@ def dumps_json_lines(items: Iterable[object]) -> str:
     return "\n".join(json.dumps(item, ensure_ascii=False, allow_nan=False) for item in items) + "\n"
 
 
-def text_inspections(
-    inspections: list[Inspection],
-    *,
-    reveal: bool,
-    colour: bool,
-    verbose: bool,
-) -> str:
+def text_inspections(inspections: list[Inspection], *, reveal: bool, colour: bool, verbose: bool) -> str:
     """Render the scan report used in the terminal."""
-    blocks = [
-        text_inspection(inspection, reveal=reveal, colour=colour, verbose=verbose)
-        for inspection in inspections
-    ]
+    blocks = [text_inspection(inspection, reveal=reveal, colour=colour, verbose=verbose) for inspection in inspections]
     if len(inspections) > 1:
         blocks.append(_aggregate(inspections))
     if any(inspection.format == "bmff" for inspection in inspections):
@@ -125,13 +102,7 @@ def text_inspections(
     return "\n\n".join(blocks) + "\n"
 
 
-def text_inspection(
-    inspection: Inspection,
-    *,
-    reveal: bool,
-    colour: bool,
-    verbose: bool,
-) -> str:
+def text_inspection(inspection: Inspection, *, reveal: bool, colour: bool, verbose: bool) -> str:
     """Render one file."""
     lines = [
         "Metadata Inspector",
@@ -144,12 +115,7 @@ def text_inspection(
     lines.extend(media_fact_lines(inspection))
     if inspection.errors:
         lines.append("Errors: " + "; ".join(inspection.errors))
-    visible = [
-        finding
-        for finding in inspection.findings
-        if finding.family != "FILESYSTEM"
-        and (verbose or finding.classification in {"high", "medium", "low"})
-    ]
+    visible = [finding for finding in inspection.findings if finding.family != "FILESYSTEM" and (verbose or finding.classification in {"high", "medium", "low"})]
     if visible:
         lines.extend(["", "Privacy findings:"])
         for finding in visible:
@@ -161,9 +127,7 @@ def text_inspection(
             lines.append(f"  {label}{finding.name}: {value}")
     lines.append(f"Embedded preview: {'Yes' if inspection.facts.preview else 'No'}")
     if inspection.facts.preview:
-        lines.append(
-            "  " + _preview_detail(inspection) + ". The built-in profiles remove embedded previews."
-        )
+        lines.append("  " + _preview_detail(inspection) + ". The built-in profiles remove embedded previews.")
     lines.append("Metadata families: " + (", ".join(inspection.families()) or "(none)"))
     summary = inspection.summary()
     lines.extend(
@@ -210,13 +174,7 @@ def _aggregate(inspections: list[Inspection]) -> str:
     for inspection in inspections:
         for name, count in inspection.summary().items():
             totals[name] += count
-    return (
-        "Batch summary:\n"
-        f"  Files: {len(inspections)}\n"
-        f"  High: {totals['high']}\n"
-        f"  Medium: {totals['medium']}\n"
-        f"  Low: {totals['low']}"
-    )
+    return f"Batch summary:\n  Files: {len(inspections)}\n  High: {totals['high']}\n  Medium: {totals['medium']}\n  Low: {totals['low']}"
 
 
 def markdown_report(inspections: list[Inspection], *, reveal: bool) -> str:
@@ -254,13 +212,7 @@ def html_report(inspections: list[Inspection], *, reveal: bool) -> str:
     rows: list[str] = []
     for inspection in inspections:
         body = "".join(
-            (
-                f"<tr><td>{html.escape(finding.classification)}</td>"
-                f"<td>{html.escape(finding.name)}</td>"
-                "<td>"
-                f"{html.escape(display_value(finding.id, finding.value, reveal=reveal))}"
-                "</td></tr>"
-            )
+            (f"<tr><td>{html.escape(finding.classification)}</td><td>{html.escape(finding.name)}</td><td>{html.escape(display_value(finding.id, finding.value, reveal=reveal))}</td></tr>")
             for finding in inspection.findings
         )
         rows.append(
@@ -270,10 +222,7 @@ def html_report(inspections: list[Inspection], *, reveal: bool) -> str:
             f"Backend: {html.escape(inspection.backend)}</p>"
             f"<table>{body}</table></section>"
         )
-    style = (
-        "body{font-family:sans-serif;margin:2rem;}table{border-collapse:collapse;}"
-        "td,th{border:1px solid #ccc;padding:0.3rem 0.6rem;}"
-    )
+    style = "body{font-family:sans-serif;margin:2rem;}table{border-collapse:collapse;}td,th{border:1px solid #ccc;padding:0.3rem 0.6rem;}"
     return (
         '<!DOCTYPE html><html><head><meta charset="utf-8">'
         f"<title>Metadata Inspector</title><style>{style}</style></head><body>"
@@ -371,16 +320,8 @@ def compare_payload(left: Inspection, right: Inspection, *, reveal: bool) -> dic
 
 def _heuristic(left: Inspection, right: Inspection) -> list[dict[str, str]]:
     notes: list[dict[str, str]] = []
-    left_times = {
-        finding.value
-        for finding in left.findings
-        if "datetime" in finding.id or finding.id.endswith("timestamp")
-    }
-    right_times = {
-        finding.value
-        for finding in right.findings
-        if "datetime" in finding.id or finding.id.endswith("timestamp")
-    }
+    left_times = {finding.value for finding in left.findings if "datetime" in finding.id or finding.id.endswith("timestamp")}
+    right_times = {finding.value for finding in right.findings if "datetime" in finding.id or finding.id.endswith("timestamp")}
     if left_times and right_times and left_times != right_times:
         notes.append(
             {

@@ -85,11 +85,7 @@ def rewrite_xmp(packet: bytes, remove_fields: set[str]) -> bytes | None:
     if not remaining:
         return None
     body = cast(bytes, ET.tostring(root, encoding="utf-8", xml_declaration=False))
-    return (
-        b'<?xpacket begin="\xef\xbb\xbf" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
-        + body
-        + b'\n<?xpacket end="w"?>'
-    )
+    return b'<?xpacket begin="\xef\xbb\xbf" id="W5M0MpCehiHzreSzNTczkc9d"?>\n' + body + b'\n<?xpacket end="w"?>'
 
 
 def _record(field: str, text: str) -> Record:

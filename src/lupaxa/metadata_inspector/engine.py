@@ -82,12 +82,7 @@ def inspect_bytes(data: bytes, name: str, *, mtime: str | None = None) -> Inspec
     return inspection
 
 
-def inspect_path(
-    path: Path,
-    *,
-    max_file_size: int,
-    max_video_size: int = 8 * 1024 * 1024 * 1024,
-) -> Inspection:
+def inspect_path(path: Path, *, max_file_size: int, max_video_size: int = 8 * 1024 * 1024 * 1024) -> Inspection:
     """Inspect one filesystem path without following a symlink by itself."""
     try:
         info = path.lstat()
@@ -140,36 +135,19 @@ def removal_fields(inspection: Inspection, profile: Profile) -> set[tuple[str, s
     return fields
 
 
-def clean_bytes(
-    data: bytes,
-    inspection: Inspection,
-    profile: Profile,
-    *,
-    apply_orientation: bool,
-) -> tuple[bytes | None, list[str], list[str], bool]:
+def clean_bytes(data: bytes, inspection: Inspection, profile: Profile, *, apply_orientation: bool) -> tuple[bytes | None, list[str], list[str], bool]:
     """Return cleaned bytes, warnings, limitations, and whether pixels changed."""
     if inspection.format in {"unknown", "avif"}:
         return None, [], ["This format cannot be cleaned."], False
     if inspection.format == "heif":
-        return (
-            None,
-            [],
-            [
-                inspection.limitations[0]
-                if inspection.limitations
-                else "HEIC/HEIF cleaning is disabled."
-            ],
-            False,
-        )
+        return (None, [], [inspection.limitations[0] if inspection.limitations else "HEIC/HEIF cleaning is disabled."], False)
     fields = removal_fields(inspection, profile)
     warnings = _copyright_warning(inspection, profile)
     pixels_modified = False
     working = data
     orientation = inspection.facts.orientation
     if apply_orientation and orientation not in {None, 1}:
-        warnings.append(
-            "Orientation was applied by re-encoding the image. JPEG files can lose quality."
-        )
+        warnings.append("Orientation was applied by re-encoding the image. JPEG files can lose quality.")
         try:
             image = decode_image(data)
             turned = ImageOps.exif_transpose(image)
@@ -181,17 +159,7 @@ def clean_bytes(
         pixels_modified = True
         fields.add(("EXIF", "Orientation"))
     elif orientation not in {None, 1} and ("EXIF", "Orientation") in fields:
-        return (
-            None,
-            warnings,
-            [
-                (
-                    "Removing the orientation tag would display the photograph incorrectly. "
-                    "Keep the tag, or pass --apply-orientation to rotate the pixels explicitly."
-                )
-            ],
-            False,
-        )
+        return (None, warnings, [("Removing the orientation tag would display the photograph incorrectly. Keep the tag, or pass --apply-orientation to rotate the pixels explicitly.")], False)
     try:
         cleaned, extra = _rewrite(working, inspection.format, fields)
     except (JpegError, PngError, WebpError, TiffError, ValueError) as exc:
@@ -200,24 +168,12 @@ def clean_bytes(
     return cleaned, warnings, [], pixels_modified
 
 
-def verify_clean(
-    original: bytes,
-    cleaned: bytes,
-    original_inspection: Inspection,
-    profile: Profile,
-    *,
-    pixels_modified: bool,
-) -> tuple[str, list[str], list[str], list[str]]:
+def verify_clean(original: bytes, cleaned: bytes, original_inspection: Inspection, profile: Profile, *, pixels_modified: bool) -> tuple[str, list[str], list[str], list[str]]:
     """Independently check a cleaned file. Returns status, removed, preserved, limitations."""
     checked = inspect_bytes(cleaned, original_inspection.file + " (cleaned)")
     limitations = list(checked.limitations)
     if checked.status == "unsupported":
-        return (
-            "unsupported",
-            [],
-            [],
-            limitations or ["Verification is not available for this file."],
-        )
+        return ("unsupported", [], [], limitations or ["Verification is not available for this file."])
     if checked.status == "error":
         return "failed", [], [], checked.errors or ["The cleaned file could not be inspected."]
     if profile.strict and checked.status != "completed":
@@ -242,13 +198,7 @@ def verify_clean(
         return "failed", [], [], ["Display orientation was not preserved."]
     if profile.preserve_icc and original_inspection.facts.icc and not checked.facts.icc:
         return "failed", [], [], ["The ICC colour profile was not preserved."]
-    removed = sorted(
-        {
-            finding.name
-            for finding in original_inspection.findings
-            if should_remove(finding, profile)
-        }
-    )
+    removed = sorted({finding.name for finding in original_inspection.findings if should_remove(finding, profile)})
     preserved = ["Image dimensions"]
     if profile.preserve_orientation:
         preserved.append("Display orientation")
@@ -258,62 +208,29 @@ def verify_clean(
     return "passed", removed, preserved + [f"Remaining: {name}" for name in remaining], []
 
 
-def verify_paths(
-    original: Path,
-    cleaned: Path,
-    profile: Profile,
-    *,
-    max_file_size: int,
-    max_video_size: int,
-) -> tuple[str, list[str], list[str], list[str]]:
+def verify_paths(original: Path, cleaned: Path, profile: Profile, *, max_file_size: int, max_video_size: int) -> tuple[str, list[str], list[str], list[str]]:
     """Verify a cleaned file. Movies are hashed; photographs stay on the byte path."""
     if _movie_source(original) or _movie_source(cleaned):
-        return _verify_movie_files(
-            original,
-            cleaned,
-            profile,
-            max_file_size=max_file_size,
-            max_video_size=max_video_size,
-        )
+        return _verify_movie_files(original, cleaned, profile, max_file_size=max_file_size, max_video_size=max_video_size)
     original_bytes = original.read_bytes()
     cleaned_bytes = cleaned.read_bytes()
     source = inspect_bytes(original_bytes, str(original))
-    return verify_clean(
-        original_bytes,
-        cleaned_bytes,
-        source,
-        profile,
-        pixels_modified=False,
-    )
+    return verify_clean(original_bytes, cleaned_bytes, source, profile, pixels_modified=False)
 
 
-def _verify_movie_files(
-    original: Path,
-    cleaned: Path,
-    profile: Profile,
-    *,
-    max_file_size: int,
-    max_video_size: int,
-) -> tuple[str, list[str], list[str], list[str]]:
+def _verify_movie_files(original: Path, cleaned: Path, profile: Profile, *, max_file_size: int, max_video_size: int) -> tuple[str, list[str], list[str], list[str]]:
     """Re-read two movies and compare picture and sound payloads by hash."""
     source = inspect_path(original, max_file_size=max_file_size, max_video_size=max_video_size)
     checked = inspect_path(cleaned, max_file_size=max_file_size, max_video_size=max_video_size)
     limitations = list(checked.limitations)
     if source.status == "unsupported" or checked.status == "unsupported":
-        return (
-            "unsupported",
-            [],
-            [],
-            limitations or ["Verification is not available for this file."],
-        )
+        return ("unsupported", [], [], limitations or ["Verification is not available for this file."])
     if source.status == "error" or checked.status == "error":
         errors = checked.errors or source.errors or ["The cleaned file could not be inspected."]
         return "failed", [], [], errors
     if profile.strict and checked.status != "completed":
         return "incomplete", [], [], limitations or ["Verification could not be completed."]
-    prohibited = [
-        finding.name for finding in checked.findings if _movie_prohibited(finding, profile)
-    ]
+    prohibited = [finding.name for finding in checked.findings if _movie_prohibited(finding, profile)]
     if prohibited:
         return "failed", [], [], [f"Prohibited metadata remains: {', '.join(prohibited)}"]
     try:
@@ -324,9 +241,7 @@ def _verify_movie_files(
         if exc.status == "error":
             status = "failed"
         return status, [], [], [str(exc)]
-    removed = sorted(
-        {finding.name for finding in source.findings if should_remove(finding, profile)}
-    )
+    removed = sorted({finding.name for finding in source.findings if should_remove(finding, profile)})
     preserved = ["Picture and sound payloads"]
     remaining = [finding.name for finding in checked.findings if finding.family != "FILESYSTEM"]
     return "passed", removed, preserved + [f"Remaining: {name}" for name in remaining], []
@@ -361,14 +276,7 @@ def clean_file(
         )
     before = source.read_bytes() if source.is_file() and not source.is_symlink() else b""
     inspection = inspect_path(source, max_file_size=max_file_size, max_video_size=max_video_size)
-    result = CleanResult(
-        source=str(source),
-        output=None if destination is None else str(destination),
-        profile=profile.name,
-        status="failed",
-        dry_run=dry_run,
-        inspection=inspection,
-    )
+    result = CleanResult(source=str(source), output=None if destination is None else str(destination), profile=profile.name, status="failed", dry_run=dry_run, inspection=inspection)
     if inspection.status in {"error", "unsupported"}:
         result.status = inspection.status
         result.errors.extend(inspection.errors)
@@ -384,12 +292,7 @@ def clean_file(
     if destination.exists() and not force and not in_place:
         result.errors.append("output already exists")
         return result
-    cleaned, warnings, limitations, pixels_modified = clean_bytes(
-        before,
-        inspection,
-        profile,
-        apply_orientation=apply_orientation,
-    )
+    cleaned, warnings, limitations, pixels_modified = clean_bytes(before, inspection, profile, apply_orientation=apply_orientation)
     result.warnings.extend(warnings)
     result.limitations.extend(limitations)
     result.pixels_modified = pixels_modified
@@ -397,13 +300,7 @@ def clean_file(
         result.status = "unsupported"
         result.verification = "unsupported"
         return result
-    status, removed, preserved, verify_limits = verify_clean(
-        before,
-        cleaned,
-        inspection,
-        profile,
-        pixels_modified=pixels_modified,
-    )
+    status, removed, preserved, verify_limits = verify_clean(before, cleaned, inspection, profile, pixels_modified=pixels_modified)
     result.removed = removed
     result.preserved = [item for item in preserved if not item.startswith("Remaining:")]
     result.limitations.extend(verify_limits)
@@ -433,28 +330,11 @@ def clean_file(
 
 
 def _clean_movie(
-    source: Path,
-    destination: Path | None,
-    profile: Profile,
-    *,
-    max_file_size: int,
-    max_video_size: int,
-    dry_run: bool,
-    force: bool,
-    apply_orientation: bool,
-    in_place: bool,
-    backup: bool,
+    source: Path, destination: Path | None, profile: Profile, *, max_file_size: int, max_video_size: int, dry_run: bool, force: bool, apply_orientation: bool, in_place: bool, backup: bool
 ) -> CleanResult:
     """Stream-copy a supported movie. Photographs do not use this path."""
     inspection = inspect_path(source, max_file_size=max_file_size, max_video_size=max_video_size)
-    result = CleanResult(
-        source=str(source),
-        output=None if destination is None else str(destination),
-        profile=profile.name,
-        status="failed",
-        dry_run=dry_run,
-        inspection=inspection,
-    )
+    result = CleanResult(source=str(source), output=None if destination is None else str(destination), profile=profile.name, status="failed", dry_run=dry_run, inspection=inspection)
     if inspection.status == "error":
         result.status = inspection.status
         result.errors.extend(inspection.errors)
@@ -466,9 +346,7 @@ def _clean_movie(
         result.limitations.append("This format cannot be cleaned.")
         result.verification = "unsupported"
         return result
-    if inspection.status == "unsupported" or (
-        inspection.status == "incomplete" and not inspection.records
-    ):
+    if inspection.status == "unsupported" or (inspection.status == "incomplete" and not inspection.records):
         result.status = inspection.status
         result.errors.extend(inspection.errors)
         result.limitations.extend(inspection.limitations)
@@ -491,9 +369,7 @@ def _clean_movie(
     result.warnings.extend(_copyright_warning(inspection, profile))
     remove = removal_fields(inspection, profile)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=".metadata-inspector-", dir=destination.parent
-    )
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".metadata-inspector-", dir=destination.parent)
     os.close(descriptor)
     temporary = Path(temporary_name)
     try:
@@ -521,19 +397,9 @@ def _clean_movie(
         result.verification = "failed"
         result.errors.append(f"could not write output: {exc.strerror or exc}")
         return result
-    if changed or not _movie_verified(
-        source,
-        temporary,
-        profile,
-        remove,
-        before_hash,
-        max_file_size=max_file_size,
-        max_video_size=max_video_size,
-    ):
+    if changed or not _movie_verified(source, temporary, profile, remove, before_hash, max_file_size=max_file_size, max_video_size=max_video_size):
         return _fail_movie_verification(result, temporary)
-    result.removed = sorted(
-        {finding.name for finding in inspection.findings if should_remove(finding, profile)}
-    )
+    result.removed = sorted({finding.name for finding in inspection.findings if should_remove(finding, profile)})
     result.verification = "passed"
     if dry_run:
         temporary.unlink(missing_ok=True)
@@ -541,14 +407,7 @@ def _clean_movie(
         result.output = str(destination)
         return result
     try:
-        _commit(
-            destination,
-            b"",
-            in_place=in_place,
-            backup=backup,
-            original=source,
-            ready=temporary,
-        )
+        _commit(destination, b"", in_place=in_place, backup=backup, original=source, ready=temporary)
     except OSError as exc:
         if temporary.exists():
             temporary.unlink()
@@ -571,16 +430,7 @@ def _fail_movie_verification(result: CleanResult, temporary: Path) -> CleanResul
     return result
 
 
-def _movie_verified(
-    source: Path,
-    cleaned: Path,
-    profile: Profile,
-    remove: set[tuple[str, str]],
-    before_hash: str,
-    *,
-    max_file_size: int,
-    max_video_size: int,
-) -> bool:
+def _movie_verified(source: Path, cleaned: Path, profile: Profile, remove: set[tuple[str, str]], before_hash: str, *, max_file_size: int, max_video_size: int) -> bool:
     try:
         before = parse_movie(source)
         after = parse_movie(cleaned)
@@ -598,10 +448,7 @@ def _movie_verified(
     if _media_codecs(before) != _media_codecs(after):
         return False
     creation_cleared = ("CONTAINER", "CreationTime") not in remove or after.creation == 0
-    modification_cleared = (
-        "CONTAINER",
-        "ModificationTime",
-    ) not in remove or after.modification == 0
+    modification_cleared = ("CONTAINER", "ModificationTime") not in remove or after.modification == 0
     return creation_cleared and modification_cleared
 
 
@@ -621,9 +468,7 @@ def _display_size(movie: Movie) -> tuple[int | None, int | None]:
 
 
 def _media_codecs(movie: Movie) -> tuple[tuple[str, str], ...]:
-    return tuple(
-        (item.handler, item.codec) for item in movie.tracks if item.handler in {"vide", "soun"}
-    )
+    return tuple((item.handler, item.codec) for item in movie.tracks if item.handler in {"vide", "soun"})
 
 
 def _stream_copy(source: Path, destination: Path) -> None:
@@ -637,15 +482,7 @@ def _stream_copy(source: Path, destination: Path) -> None:
         os.fsync(out.fileno())
 
 
-def _commit(
-    destination: Path,
-    payload: bytes,
-    *,
-    in_place: bool,
-    backup: bool,
-    original: Path,
-    ready: Path | None = None,
-) -> None:
+def _commit(destination: Path, payload: bytes, *, in_place: bool, backup: bool, original: Path, ready: Path | None = None) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     if in_place and backup:
         backup_path = original.with_name(original.name + ".bak")
@@ -670,9 +507,7 @@ def _commit(
         raise
 
 
-def _rewrite(
-    data: bytes, image_format: str, fields: set[tuple[str, str]]
-) -> tuple[bytes, list[str]]:
+def _rewrite(data: bytes, image_format: str, fields: set[tuple[str, str]]) -> tuple[bytes, list[str]]:
     if image_format == "jpeg":
         return rewrite_segments(parse_segments(data), fields)
     if image_format == "png":
@@ -684,10 +519,7 @@ def _rewrite(
     raise ValueError("this format cannot be cleaned")
 
 
-def _read_metadata(
-    data: bytes,
-    image_format: str,
-) -> tuple[list, bytes | None, int, list[str]]:
+def _read_metadata(data: bytes, image_format: str) -> tuple[list, bytes | None, int, list[str]]:
     if image_format == "jpeg":
         parts = inspect_segments(parse_segments(data))
         return parts.records, parts.thumbnail, parts.icc_bytes, parts.limitations
@@ -703,13 +535,7 @@ def _read_metadata(
     return [], None, 0, ["This format cannot be inspected."]
 
 
-def _facts(
-    data: bytes,
-    image_format: str,
-    thumbnail: bytes | None,
-    icc_bytes: int,
-    mtime: str | None,
-) -> ImageFacts:
+def _facts(data: bytes, image_format: str, thumbnail: bytes | None, icc_bytes: int, mtime: str | None) -> ImageFacts:
     facts = ImageFacts(icc=icc_bytes > 0, icc_bytes=icc_bytes, filesystem_mtime=mtime)
     facts.preview = thumbnail is not None
     if thumbnail:
@@ -749,16 +575,10 @@ def _orientation_from_records(records: list[object], facts: ImageFacts) -> None:
 
 
 def _copyright_warning(inspection: Inspection, profile: Profile) -> list[str]:
-    names = [
-        finding.name for finding in inspection.findings if _attribution_removed(finding, profile)
-    ]
+    names = [finding.name for finding in inspection.findings if _attribution_removed(finding, profile)]
     if not names:
         return []
-    return [
-        "This profile removes copyright or attribution metadata: "
-        + ", ".join(sorted(set(names)))
-        + "."
-    ]
+    return ["This profile removes copyright or attribution metadata: " + ", ".join(sorted(set(names))) + "."]
 
 
 def _attribution_removed(finding: Finding, profile: Profile) -> bool:
@@ -809,12 +629,7 @@ def _inspect_movie(path: Path, mtime: float, kind: str) -> Inspection:
     try:
         movie = parse_movie(path)
     except BmffError as exc:
-        inspection = Inspection(
-            file=str(path),
-            format="bmff" if kind == "bmff" else "unknown",
-            status=exc.status,
-            backend=BACKEND,
-        )
+        inspection = Inspection(file=str(path), format="bmff" if kind == "bmff" else "unknown", status=exc.status, backend=BACKEND)
         if exc.status == "error":
             inspection.errors.append(str(exc))
         else:
@@ -836,10 +651,7 @@ def _inspect_movie(path: Path, mtime: float, kind: str) -> Inspection:
 
 def _movie_facts(movie: Movie, mtime: str) -> ImageFacts:
     facts = ImageFacts(filesystem_mtime=mtime, duration_seconds=movie.duration_seconds)
-    video = next(
-        (item for item in movie.tracks if item.handler == "vide" and item.enabled),
-        None,
-    )
+    video = next((item for item in movie.tracks if item.handler == "vide" and item.enabled), None)
     if video is not None:
         facts.width = video.width
         facts.height = video.height
@@ -848,9 +660,7 @@ def _movie_facts(movie: Movie, mtime: str) -> ImageFacts:
     for item in movie.tracks:
         if item.handler != "soun":
             continue
-        tracks.append(
-            {"codec": item.codec, "channels": item.channels, "sample_rate": item.sample_rate}
-        )
+        tracks.append({"codec": item.codec, "channels": item.channels, "sample_rate": item.sample_rate})
     facts.audio_tracks = tracks
     if movie.poster is not None:
         facts.preview = True
@@ -860,10 +670,4 @@ def _movie_facts(movie: Movie, mtime: str) -> ImageFacts:
 
 
 def _error(name: str, message: str) -> Inspection:
-    return Inspection(
-        file=name,
-        format="unknown",
-        status="error",
-        backend=BACKEND,
-        errors=[message],
-    )
+    return Inspection(file=name, format="unknown", status="error", backend=BACKEND, errors=[message])

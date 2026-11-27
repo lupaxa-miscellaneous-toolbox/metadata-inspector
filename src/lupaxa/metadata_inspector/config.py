@@ -23,9 +23,7 @@ def user_config_path() -> Path:
         base = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
         return base / "metadata-inspector" / "config.toml"
     if sys.platform == "darwin":
-        return (
-            Path.home() / "Library" / "Application Support" / "metadata-inspector" / "config.toml"
-        )
+        return Path.home() / "Library" / "Application Support" / "metadata-inspector" / "config.toml"
     xdg = os.environ.get("XDG_CONFIG_HOME")
     base = Path(xdg) if xdg else Path.home() / ".config"
     return base / "metadata-inspector" / "config.toml"
@@ -79,13 +77,7 @@ def _apply(settings: Settings, data: dict[str, object], path: Path) -> Settings:
     return Settings(
         profile=_text(data, "default_profile", settings.profile, path),
         suffix=_text(data, "default_suffix", settings.suffix, path),
-        report_format=_choice(
-            data,
-            "default_report_format",
-            settings.report_format,
-            {"text", "json", "markdown", "html", "csv"},
-            path,
-        ),
+        report_format=_choice(data, "default_report_format", settings.report_format, {"text", "json", "markdown", "html", "csv"}, path),
         colour=_bool(data, "colour", settings.colour, path),
         max_file_size=_positive(data, "max_file_size", settings.max_file_size, path),
         max_video_size=_positive(data, "max_video_size", settings.max_video_size, path),
@@ -100,9 +92,7 @@ def _apply(settings: Settings, data: dict[str, object], path: Path) -> Settings:
 
 
 def _profile_from_table(name: str, body: dict[str, object], path: Path) -> Profile:
-    base = Profile(
-        name=name, description=_text(body, "description", f"Custom profile {name}.", path)
-    )
+    base = Profile(name=name, description=_text(body, "description", f"Custom profile {name}.", path))
     return Profile(
         name=name,
         description=base.description,
@@ -127,13 +117,7 @@ def _text(data: dict[str, object], key: str, default: str, path: Path) -> str:
     return value.strip()
 
 
-def _choice(
-    data: dict[str, object],
-    key: str,
-    default: str,
-    allowed: set[str],
-    path: Path,
-) -> str:
+def _choice(data: dict[str, object], key: str, default: str, allowed: set[str], path: Path) -> str:
     value = _text(data, key, default, path)
     if value not in allowed:
         names = ", ".join(sorted(allowed))
@@ -165,8 +149,6 @@ def _strings(data: dict[str, object], key: str, path: Path) -> frozenset[str]:
     if key not in data:
         return frozenset()
     value = data[key]
-    if not isinstance(value, list) or not all(
-        isinstance(item, str) and item.strip() for item in value
-    ):
+    if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
         raise ConfigError(f"{path}: {key} must be a list of strings")
     return frozenset(item.strip() for item in value)

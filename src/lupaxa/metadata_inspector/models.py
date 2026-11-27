@@ -22,17 +22,9 @@ EXIT_VERIFICATION = 4
 EXIT_UNSUPPORTED = 5
 EXIT_PARTIAL = 6
 
-DISCLAIMER = (
-    "Removing metadata does not remove identifying information that is visible in the photograph."
-)
-CLASSIFICATION_DISCLAIMER = (
-    "A classification describes the metadata that was found. "
-    "It does not prove that a privacy breach has occurred."
-)
-COMPARE_DISCLAIMER = (
-    "Matching metadata is not proof that two photographs came from the "
-    "same device or the same person."
-)
+DISCLAIMER = "Removing metadata does not remove identifying information that is visible in the photograph."
+CLASSIFICATION_DISCLAIMER = "A classification describes the metadata that was found. It does not prove that a privacy breach has occurred."
+COMPARE_DISCLAIMER = "Matching metadata is not proof that two photographs came from the same device or the same person."
 
 
 @dataclass(frozen=True)

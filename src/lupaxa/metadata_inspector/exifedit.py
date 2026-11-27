@@ -77,22 +77,10 @@ def records_from_exif(exif: Mapping[str, object], source: str) -> list[Record]:
             raw, binary = as_text(value if not isinstance(value, tuple) else interpreted)
             if not interpreted:
                 continue
-            records.append(
-                Record(family, name, str(tag), interpreted, raw or interpreted, source, binary)
-            )
+            records.append(Record(family, name, str(tag), interpreted, raw or interpreted, source, binary))
     thumbnail = exif.get("thumbnail")
     if isinstance(thumbnail, bytes) and thumbnail:
-        records.append(
-            Record(
-                "THUMBNAIL",
-                "preview",
-                "thumbnail",
-                f"{len(thumbnail)} bytes",
-                f"{len(thumbnail)} bytes",
-                source,
-                True,
-            )
-        )
+        records.append(Record("THUMBNAIL", "preview", "thumbnail", f"{len(thumbnail)} bytes", f"{len(thumbnail)} bytes", source, True))
     return records
 
 
@@ -134,9 +122,7 @@ def rewrite_exif(exif: dict[str, object], remove_fields: set[tuple[str, str]]) -
                 tags.pop(514, None)
     else:
         updated["thumbnail"] = exif.get("thumbnail")
-    if not _has_tags(updated) and not (
-        isinstance(updated.get("thumbnail"), bytes) and updated.get("thumbnail")
-    ):
+    if not _has_tags(updated) and not (isinstance(updated.get("thumbnail"), bytes) and updated.get("thumbnail")):
         return None
     try:
         return bytes(piexif.dump(updated))
@@ -153,10 +139,7 @@ def _has_tags(exif: dict[str, object]) -> bool:
 
 
 def _reference_removed(reference_name: str, remove_fields: set[tuple[str, str]]) -> bool:
-    for coordinate, reference in GPS_REFERENCE.items():
-        if reference == reference_name and ("GPS", coordinate) in remove_fields:
-            return True
-    return False
+    return any(reference == reference_name and ("GPS", coordinate) in remove_fields for coordinate, reference in GPS_REFERENCE.items())
 
 
 def _interpret(name: str, value: object, tags: dict[object, object]) -> str:

@@ -25,16 +25,7 @@ class PathSafetyError(ValueError):
     """An output path would escape the destination directory."""
 
 
-def collect_files(
-    inputs: list[Path],
-    *,
-    recursive: bool,
-    follow_symlinks: bool,
-    include_hidden: bool,
-    extensions: set[str] | None,
-    max_depth: int,
-    exclude: Path | None,
-) -> list[Path]:
+def collect_files(inputs: list[Path], *, recursive: bool, follow_symlinks: bool, include_hidden: bool, extensions: set[str] | None, max_depth: int, exclude: Path | None) -> list[Path]:
     """Return photograph paths in a stable order."""
     found: list[Path] = []
     for raw in inputs:
@@ -48,31 +39,12 @@ def collect_files(
         if not path.is_dir():
             found.append(path)
             continue
-        found.extend(
-            _walk(
-                path,
-                recursive=recursive,
-                follow_symlinks=follow_symlinks,
-                include_hidden=include_hidden,
-                extensions=extensions,
-                max_depth=max_depth,
-                exclude=exclude,
-            )
-        )
+        found.extend(_walk(path, recursive=recursive, follow_symlinks=follow_symlinks, include_hidden=include_hidden, extensions=extensions, max_depth=max_depth, exclude=exclude))
     unique = sorted({item.resolve() if not item.is_symlink() else item for item in found}, key=str)
     return unique
 
 
-def _walk(
-    root: Path,
-    *,
-    recursive: bool,
-    follow_symlinks: bool,
-    include_hidden: bool,
-    extensions: set[str] | None,
-    max_depth: int,
-    exclude: Path | None,
-) -> list[Path]:
+def _walk(root: Path, *, recursive: bool, follow_symlinks: bool, include_hidden: bool, extensions: set[str] | None, max_depth: int, exclude: Path | None) -> list[Path]:
     allowed = extensions if extensions is not None else KNOWN_SUFFIXES
     results: list[Path] = []
     if not recursive:
@@ -97,13 +69,7 @@ def _walk(
     return results
 
 
-def _wanted(
-    path: Path,
-    include_hidden: bool,
-    extensions: set[str],
-    follow_symlinks: bool,
-    exclude: Path | None,
-) -> bool:
+def _wanted(path: Path, include_hidden: bool, extensions: set[str], follow_symlinks: bool, exclude: Path | None) -> bool:
     if not include_hidden and any(part.startswith(".") for part in path.parts[-1:]):
         return False
     if path.is_symlink() and not follow_symlinks:
@@ -118,14 +84,7 @@ def _wanted(
     return path.suffix.lower() in extensions
 
 
-def output_path(
-    source: Path,
-    inputs: list[Path],
-    output: Path | None,
-    suffix: str,
-    *,
-    as_directory: bool,
-) -> Path:
+def output_path(source: Path, inputs: list[Path], output: Path | None, suffix: str, *, as_directory: bool) -> Path:
     """Choose an output path that stays inside the destination directory."""
     if output is None:
         return source.with_name(f"{source.stem}{suffix}{source.suffix}")

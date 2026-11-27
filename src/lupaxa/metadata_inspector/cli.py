@@ -10,11 +10,7 @@ from pathlib import Path
 
 from .config import ConfigError, load_settings
 from .discover import PathSafetyError, collect_files, output_path
-from .engine import (
-    clean_file,
-    inspect_path,
-    verify_paths,
-)
+from .engine import clean_file, inspect_path, verify_paths
 from .formats_cmd import capability_report, format_text
 from .models import (
     CLASSIFICATION_DISCLAIMER,
@@ -33,35 +29,11 @@ from .models import (
     Settings,
 )
 from .policy import PRECEDENCE, builtin_profiles, profile_lines, should_remove
-from .render import (
-    compare_payload,
-    csv_report,
-    dumps_json,
-    dumps_json_lines,
-    html_report,
-    inspection_disclaimer,
-    inspection_payload,
-    markdown_report,
-    media_fact_lines,
-    text_clean,
-    text_inspections,
-)
+from .render import compare_payload, csv_report, dumps_json, dumps_json_lines, html_report, inspection_disclaimer, inspection_payload, markdown_report, media_fact_lines, text_clean, text_inspections
 from .sanitize import display_value
 from .version import get_version
 
-COMMANDS = (
-    "scan",
-    "show",
-    "explain",
-    "clean",
-    "verify",
-    "compare",
-    "report",
-    "check",
-    "formats",
-    "profiles",
-    "version",
-)
+COMMANDS = ("scan", "show", "explain", "clean", "verify", "compare", "report", "check", "formats", "profiles", "version")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -80,11 +52,7 @@ def main(argv: list[str] | None = None) -> int:
         print(str(exc), file=sys.stderr)
         return EXIT_USAGE
     if settings.backend != "python":
-        print(
-            "the ExifTool backend is not available for inspection or cleaning; "
-            'set backend to "python"',
-            file=sys.stderr,
-        )
+        print('the ExifTool backend is not available for inspection or cleaning; set backend to "python"', file=sys.stderr)
         return EXIT_UNSUPPORTED
     try:
         return _dispatch(args, settings)
@@ -109,21 +77,13 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--json", action="store_true")
     common.add_argument("--json-lines", action="store_true")
     common.add_argument("--config")
-    common.add_argument(
-        "--reveal", action="store_true", help="Show GPS coordinates and serial numbers."
-    )
+    common.add_argument("--reveal", action="store_true", help="Show GPS coordinates and serial numbers.")
     common.add_argument("--workers", type=int)
     common.add_argument("--extensions", help="Comma-separated file extensions.")
     common.add_argument("--hidden", action="store_true")
     common.add_argument("--follow-symlinks", action="store_true")
     common.add_argument("--max-size", type=int)
-    parser = argparse.ArgumentParser(
-        prog="metadata-inspector",
-        description=(
-            "Inspect, identify, remove, and independently verify privacy-sensitive "
-            "metadata embedded in photographs. " + DISCLAIMER
-        ),
-    )
+    parser = argparse.ArgumentParser(prog="metadata-inspector", description=("Inspect, identify, remove, and independently verify privacy-sensitive metadata embedded in photographs. " + DISCLAIMER))
     parser.add_argument("--version", action="version", version=f"%(prog)s {get_version()}")
     sub = parser.add_subparsers(dest="command")
     scan = sub.add_parser("scan", parents=[common], help="Inspect one or more photographs.")
@@ -131,9 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     show = sub.add_parser("show", parents=[common], help="Display the metadata inventory.")
     show.add_argument("path")
     show.add_argument("--family")
-    explain = sub.add_parser(
-        "explain", parents=[common], help="Explain metadata and privacy implications."
-    )
+    explain = sub.add_parser("explain", parents=[common], help="Explain metadata and privacy implications.")
     explain.add_argument("path")
     explain.add_argument("--field")
     clean = sub.add_parser("clean", parents=[common], help="Write cleaned copies of photographs.")
@@ -144,13 +102,9 @@ def build_parser() -> argparse.ArgumentParser:
     clean.add_argument("--apply-orientation", action="store_true")
     clean.add_argument("--in-place", action="store_true")
     clean.add_argument("--no-backup", action="store_true")
-    verify = sub.add_parser(
-        "verify", parents=[common], help="Independently verify metadata cleaning."
-    )
+    verify = sub.add_parser("verify", parents=[common], help="Independently verify metadata cleaning.")
     verify.add_argument("paths", nargs="+")
-    compare = sub.add_parser(
-        "compare", parents=[common], help="Compare metadata between photographs."
-    )
+    compare = sub.add_parser("compare", parents=[common], help="Compare metadata between photographs.")
     compare.add_argument("paths", nargs=2)
     report = sub.add_parser("report", parents=[common], help="Generate an inspection report.")
     report.add_argument("paths", nargs="+")
@@ -195,12 +149,7 @@ def _version(args: argparse.Namespace) -> int:
         "backend": report["backend"],
         "exiftool": report["exiftool"],
     }
-    _emit(
-        args,
-        dumps_json(payload) + "\n",
-        f"metadata-inspector {get_version()}\n{report['backend']}\n"
-        f"ExifTool: {report['exiftool'] or 'not installed'}\n",
-    )
+    _emit(args, dumps_json(payload) + "\n", f"metadata-inspector {get_version()}\n{report['backend']}\nExifTool: {report['exiftool'] or 'not installed'}\n")
     return EXIT_OK
 
 
@@ -233,9 +182,7 @@ def _profiles(args: argparse.Namespace, settings: Settings) -> int:
 
 def _show(args: argparse.Namespace, settings: Settings) -> int:
     max_file_size, max_video_size = size_limits(args, settings)
-    inspection = inspect_path(
-        Path(args.path), max_file_size=max_file_size, max_video_size=max_video_size
-    )
+    inspection = inspect_path(Path(args.path), max_file_size=max_file_size, max_video_size=max_video_size)
     if args.json or args.format == "json":
         print(dumps_json(inspection_payload(inspection, reveal=_reveal(args, settings))))
         return _status_exit([inspection])
@@ -266,34 +213,22 @@ def _show(args: argparse.Namespace, settings: Settings) -> int:
 
 def _explain(args: argparse.Namespace, settings: Settings) -> int:
     max_file_size, max_video_size = size_limits(args, settings)
-    inspection = inspect_path(
-        Path(args.path), max_file_size=max_file_size, max_video_size=max_video_size
-    )
+    inspection = inspect_path(Path(args.path), max_file_size=max_file_size, max_video_size=max_video_size)
     chosen = inspection.findings
     if args.field:
         needle = args.field.lower()
-        chosen = [
-            finding
-            for finding in inspection.findings
-            if needle in {finding.field.lower(), finding.id.lower(), finding.name.lower()}
-        ]
+        chosen = [finding for finding in inspection.findings if needle in {finding.field.lower(), finding.id.lower(), finding.name.lower()}]
         if not chosen:
             print(f"no metadata field matched {args.field}", file=sys.stderr)
             return EXIT_USAGE
     blocks = [CLASSIFICATION_DISCLAIMER, ""]
     for finding in chosen:
         value = display_value(finding.id, finding.value, reveal=_reveal(args, settings))
-        blocks.append(
-            f"{finding.name}\n  Field: {finding.field}\n"
-            f"  Classification: {finding.classification}\n"
-            f"  Value: {value}\n  {finding.explanation}\n  {finding.action}"
-        )
+        blocks.append(f"{finding.name}\n  Field: {finding.field}\n  Classification: {finding.classification}\n  Value: {value}\n  {finding.explanation}\n  {finding.action}")
     blocks.append(inspection_disclaimer(inspection.format))
     text = "\n\n".join(blocks) + "\n"
     if args.json or args.format == "json":
-        print(
-            dumps_json([inspection_payload(inspection, reveal=_reveal(args, settings))["findings"]])
-        )
+        print(dumps_json([inspection_payload(inspection, reveal=_reveal(args, settings))["findings"]]))
     else:
         print(text, end="")
     return _status_exit([inspection])
@@ -301,10 +236,7 @@ def _explain(args: argparse.Namespace, settings: Settings) -> int:
 
 def _compare(args: argparse.Namespace, settings: Settings) -> int:
     max_file_size, max_video_size = size_limits(args, settings)
-    inspections = [
-        inspect_path(Path(path), max_file_size=max_file_size, max_video_size=max_video_size)
-        for path in args.paths
-    ]
+    inspections = [inspect_path(Path(path), max_file_size=max_file_size, max_video_size=max_video_size) for path in args.paths]
     payload = compare_payload(inspections[0], inspections[1], reveal=_reveal(args, settings))
     if args.json or args.format == "json":
         print(dumps_json(payload))
@@ -328,47 +260,27 @@ def _compare(args: argparse.Namespace, settings: Settings) -> int:
 
 def _verify(args: argparse.Namespace, settings: Settings) -> int:
     if len(args.paths) not in {1, 2}:
-        print(
-            "verify takes the cleaned file, or the original and the cleaned file", file=sys.stderr
-        )
+        print("verify takes the cleaned file, or the original and the cleaned file", file=sys.stderr)
         return EXIT_USAGE
     profile = _profile(args, settings, default="public")
     if isinstance(profile, int):
         return profile
     max_file_size, max_video_size = size_limits(args, settings)
     if len(args.paths) == 1:
-        inspection = inspect_path(
-            Path(args.paths[0]), max_file_size=max_file_size, max_video_size=max_video_size
-        )
-        prohibited = [
-            finding.name for finding in inspection.findings if should_remove(finding, profile)
-        ]
+        inspection = inspect_path(Path(args.paths[0]), max_file_size=max_file_size, max_video_size=max_video_size)
+        prohibited = [finding.name for finding in inspection.findings if should_remove(finding, profile)]
         status = "failed" if prohibited else "passed"
         if inspection.status != "completed":
             status = "incomplete" if inspection.status == "incomplete" else "unsupported"
-        text = (
-            f"Verification: {args.paths[0]}\nVerification: {status.upper()}\n"
-            f"{inspection_disclaimer(inspection.format)}\n"
-        )
+        text = f"Verification: {args.paths[0]}\nVerification: {status.upper()}\n{inspection_disclaimer(inspection.format)}\n"
         if prohibited:
             text = "Remaining prohibited metadata: " + ", ".join(prohibited) + "\n" + text
     else:
-        status, removed, preserved, limits = verify_paths(
-            Path(args.paths[0]),
-            Path(args.paths[1]),
-            profile,
-            max_file_size=max_file_size,
-            max_video_size=max_video_size,
-        )
+        status, removed, preserved, limits = verify_paths(Path(args.paths[0]), Path(args.paths[1]), profile, max_file_size=max_file_size, max_video_size=max_video_size)
         text = (
             f"Verification: {args.paths[1]}\n"
             f"Removed: {', '.join(removed) or '(none)'}\n"
-            "Preserved: "
-            + (
-                ", ".join(item for item in preserved if not item.startswith("Remaining:"))
-                or "(none)"
-            )
-            + "\n"
+            "Preserved: " + (", ".join(item for item in preserved if not item.startswith("Remaining:")) or "(none)") + "\n"
             f"Verification: {status.upper()}\n{DISCLAIMER}\n"
         )
         if limits:
@@ -397,9 +309,7 @@ def _clean(args: argparse.Namespace, settings: Settings) -> int:
     for source in paths:
         if _skip_generated(source, suffix, output):
             continue
-        destination = output_path(
-            source, [Path(path) for path in args.paths], output, suffix, as_directory=as_directory
-        )
+        destination = output_path(source, [Path(path) for path in args.paths], output, suffix, as_directory=as_directory)
         results.append(
             clean_file(
                 source,
@@ -463,9 +373,7 @@ def _check(args: argparse.Namespace, settings: Settings) -> int:
         "profile": profile.name,
         "violations": violations,
         "inspection_errors": problems,
-        "results": [
-            inspection_payload(item, reveal=_reveal(args, settings)) for item in inspections
-        ],
+        "results": [inspection_payload(item, reveal=_reveal(args, settings)) for item in inspections],
     }
     text = "Privacy check\n" + "\n".join(violations or ["No policy violations."])
     if problems:
@@ -505,12 +413,7 @@ def _report_command(args: argparse.Namespace, settings: Settings, *, policy: boo
     elif kind == "csv":
         rendered = csv_report(inspections)
     else:
-        rendered = text_inspections(
-            inspections,
-            reveal=reveal,
-            colour=_colour(args, settings),
-            verbose=args.verbose,
-        )
+        rendered = text_inspections(inspections, reveal=reveal, colour=_colour(args, settings), verbose=args.verbose)
     if args.output and args.command == "report":
         destination = Path(args.output)
         destination.write_text(rendered, encoding="utf-8")
@@ -551,11 +454,7 @@ def _inputs(args: argparse.Namespace, settings: Settings) -> list[Path] | int:
             if not token:
                 continue
             extensions.add(token if token.startswith(".") else f".{token}")
-    output = (
-        Path(args.output).expanduser().resolve()
-        if args.output and args.command == "clean"
-        else None
-    )
+    output = Path(args.output).expanduser().resolve() if args.output and args.command == "clean" else None
     paths = collect_files(
         [Path(path) for path in args.paths],
         recursive=args.recursive,

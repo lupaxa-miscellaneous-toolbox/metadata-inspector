@@ -38,12 +38,7 @@ def dms_to_decimal(dms: object, ref: object) -> float | None:
         return None
     parts: list[float] = []
     for item in dms[:3]:
-        if (
-            not isinstance(item, tuple)
-            or len(item) != 2
-            or not isinstance(item[1], int)
-            or not item[1]
-        ):
+        if not isinstance(item, tuple) or len(item) != 2 or not isinstance(item[1], int) or not item[1]:
             return None
         if not isinstance(item[0], int):
             return None

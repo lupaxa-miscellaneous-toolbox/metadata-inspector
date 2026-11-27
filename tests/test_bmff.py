@@ -7,30 +7,13 @@ import piexif
 import pytest
 from PIL import Image
 
-from lupaxa.metadata_inspector.bmff import (
-    MAX_MOOV_BYTES,
-    BmffError,
-    media_hash,
-    parse_movie,
-    read_moov,
-    sniff,
-)
+from lupaxa.metadata_inspector.bmff import MAX_MOOV_BYTES, BmffError, media_hash, parse_movie, read_moov, sniff
 from lupaxa.metadata_inspector.catalog import build_findings
 from lupaxa.metadata_inspector.cli import main
 from lupaxa.metadata_inspector.engine import inspect_path
 from lupaxa.metadata_inspector.models import ImageFacts
 from lupaxa.metadata_inspector.sanitize import display_value
-from tests.bmff_builder import (
-    assemble,
-    assemble_ordered,
-    atom,
-    movie,
-    multi_chunk,
-    mvhd,
-    track,
-    udta,
-    udta_raw,
-)
+from tests.bmff_builder import assemble, assemble_ordered, atom, movie, multi_chunk, mvhd, track, udta, udta_raw
 from tests.images import plain_jpeg
 
 
@@ -130,21 +113,14 @@ def test_user_data_becomes_classified_findings(tmp_path: Path) -> None:
         }
     )
     path = tmp_path / "tags.mov"
-    path.write_bytes(
-        assemble(
-            b"qt  ",
-            [mvhd(timescale=600, duration=600, creation=0, modification=0), tags],
-        )
-    )
+    path.write_bytes(assemble(b"qt  ", [mvhd(timescale=600, duration=600, creation=0, modification=0), tags]))
     parsed = parse_movie(path)
     findings = build_findings(parsed.records, ImageFacts())
     by_id = {item.id: item for item in findings}
     assert by_id["exif.gps.coordinates"].classification == "high"
     coordinates = by_id["exif.gps.coordinates"].value
     assert display_value("exif.gps.coordinates", coordinates, reveal=False) == "[redacted]"
-    assert "51.5074" in display_value(
-        "exif.gps.coordinates", by_id["exif.gps.coordinates"].value, reveal=True
-    )
+    assert "51.5074" in display_value("exif.gps.coordinates", by_id["exif.gps.coordinates"].value, reveal=True)
     assert by_id["container.device.make"].classification == "low"
     assert by_id["container.datetime.creation"].classification == "medium"
     assert by_id["container.artist"].classification == "medium"
@@ -179,9 +155,7 @@ def test_xmp_exif_and_poster(tmp_path: Path) -> None:
     path.write_bytes(assemble(b"qt  ", [header, tags]))
     parsed = parse_movie(path)
     assert any(record.interpreted == "Ada" for record in parsed.records)
-    assert any(
-        record.field == "Make" and record.interpreted == "FromExif" for record in parsed.records
-    )
+    assert any(record.field == "Make" and record.interpreted == "FromExif" for record in parsed.records)
     assert parsed.poster is not None
     assert parsed.poster.startswith(b"\xff\xd8")
 
@@ -261,9 +235,7 @@ def test_gpmd_fake_nmea_stays_timed_metadata_without_secret(tmp_path: Path) -> N
 def test_gpmd_skips_bad_nmea_then_accepts_well_formed_gga(tmp_path: Path) -> None:
     header = mvhd(timescale=1000, duration=1000, creation=0, modification=0)
     video = track(b"vide", b"avc1", width=16, height=16, samples=b"PIC1")
-    sample = (
-        b"$GPRMC,short,SECRET\n$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47"
-    )
+    sample = b"$GPRMC,short,SECRET\n$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47"
     gpmd = track(b"meta", b"gpmd", samples=sample)
     path = tmp_path / "gpmd-nmea-skip-then-gga.mp4"
     path.write_bytes(assemble(b"mp42", [header, video, gpmd]))
@@ -333,22 +305,8 @@ def test_metadata_chunk_between_picture_chunks(tmp_path: Path) -> None:
     assert picture[0].offset < middle.offset < picture[1].offset
 
 
-video_track = track(
-    b"vide",
-    b"avc1",
-    enabled=True,
-    width=320,
-    height=240,
-    samples=b"PIC1",
-)
-audio_track = track(
-    b"soun",
-    b"mp4a",
-    enabled=True,
-    channels=2,
-    sample_rate=48000,
-    samples=b"SND1",
-)
+video_track = track(b"vide", b"avc1", enabled=True, width=320, height=240, samples=b"PIC1")
+audio_track = track(b"soun", b"mp4a", enabled=True, channels=2, sample_rate=48000, samples=b"SND1")
 
 
 def minimal_movie(brand: bytes = b"mp42") -> bytes:
@@ -357,9 +315,7 @@ def minimal_movie(brand: bytes = b"mp42") -> bytes:
     return assemble(brand, [header, video])
 
 
-def test_scan_reports_video_facts_and_keeps_schema(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_scan_reports_video_facts_and_keeps_schema(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     path = tmp_path / "clip.mp4"
     path.write_bytes(
         assemble(
@@ -382,9 +338,7 @@ def test_scan_reports_video_facts_and_keeps_schema(
     assert "soundtrack" in result["disclaimer"]
 
 
-def test_directory_scan_includes_movies_only(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_directory_scan_includes_movies_only(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     (tmp_path / "clip.mp4").write_bytes(minimal_movie())
     (tmp_path / "clip.m4v").write_bytes(minimal_movie(b"M4V "))
     (tmp_path / "clip.mov").write_bytes(minimal_movie(b"qt  "))
@@ -511,9 +465,7 @@ def test_refusals(tmp_path: Path, builder: str, status: str) -> None:
     assert code == (5 if status == "unsupported" else 1)
 
 
-def test_unknown_udta_text_is_kept_and_binary_is_removed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_unknown_udta_text_is_kept_and_binary_is_removed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     secret = "PLANTED-SECRET"
     binary = b"\xff" + secret.encode("ascii") + b"\x00\xfe"
     tags = udta_raw(
@@ -545,14 +497,9 @@ def test_unknown_udta_text_is_kept_and_binary_is_removed(
     cleaned_movie = parse_movie(cleaned)
     assert cleaned_movie.creation == 0
     assert cleaned_movie.modification == 0
-    assert any(
-        record.field == "Text" and record.interpreted == "hello caption"
-        for record in cleaned_movie.records
-    )
+    assert any(record.field == "Text" and record.interpreted == "hello caption" for record in cleaned_movie.records)
     assert all(record.field != "BinaryItem" for record in cleaned_movie.records)
-    assert not any(
-        record.field in {"CreationTime", "ModificationTime"} for record in cleaned_movie.records
-    )
+    assert not any(record.field in {"CreationTime", "ModificationTime"} for record in cleaned_movie.records)
     assert secret.encode("ascii") not in cleaned.read_bytes()
     assert main(["check", str(cleaned), "--quiet"]) == 0
     assert main(["verify", str(cleaned), "--quiet"]) == 0

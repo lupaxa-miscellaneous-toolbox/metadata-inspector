@@ -155,9 +155,7 @@ def read_moov(path: Path) -> tuple[bytes, bytes]:
                 raise BmffError("Fragmented movies are not supported.", "unsupported")
             if name == b"moov":
                 if found is not None:
-                    raise BmffError(
-                        "A movie with more than one moov is not supported.", "unsupported"
-                    )
+                    raise BmffError("A movie with more than one moov is not supported.", "unsupported")
                 if size > MAX_MOOV_BYTES:
                     raise BmffError("movie header exceeds the metadata size limit", "error")
                 handle.seek(start + header_len)
@@ -193,17 +191,7 @@ def parse_movie(path: Path) -> Movie:
     found = _Found(limitations=[])
     records = _header_records(moov, creation, modification, found)
     records.extend(_timed_records(path, tracks))
-    return Movie(
-        brand,
-        seconds,
-        creation,
-        modification,
-        mvhd_payload,
-        tracks,
-        found.limitations,
-        records,
-        found.poster,
-    )
+    return Movie(brand, seconds, creation, modification, mvhd_payload, tracks, found.limitations, records, found.poster)
 
 
 def _top_atoms(handle: BinaryIO) -> Iterator[tuple[bytes, int, int, int]]:
@@ -284,17 +272,7 @@ def _parse_trak(payload: bytes) -> Track:
     if handler == "soun" and len(entry) >= 28:
         channels = int.from_bytes(entry[16:18], "big")
         sample_rate = int.from_bytes(entry[24:28], "big") >> 16
-    return Track(
-        handler,
-        codec,
-        enabled,
-        width,
-        height,
-        channels,
-        sample_rate,
-        _sample_ranges(stbl),
-        stsd,
-    )
+    return Track(handler, codec, enabled, width, height, channels, sample_rate, _sample_ranges(stbl), stsd)
 
 
 def _handler(hdlr: bytes | None) -> str:
@@ -496,9 +474,7 @@ def _timed_records(path: Path, tracks: list[Track]) -> list[Record]:
 
 
 def _media_ranges(tracks: list[Track]) -> list[SampleRange]:
-    return [
-        sample for track in tracks if track.handler in _MEDIA_HANDLERS for sample in track.samples
-    ]
+    return [sample for track in tracks if track.handler in _MEDIA_HANDLERS for sample in track.samples]
 
 
 def _track_samples_blocked(samples: list[SampleRange], media: list[SampleRange]) -> bool:
@@ -737,9 +713,7 @@ def _fourcc_ilst_records(payload: bytes, found: _Found) -> list[Record]:
 def _fourcc_data_records(name: bytes, data: bytes, found: _Found) -> list[Record]:
     tag = name.decode("latin-1")
     value = data[8:]
-    embedded = _embedded_records(
-        value, covr=_is_poster(name, value), tag=tag, source="ilst", found=found
-    )
+    embedded = _embedded_records(value, covr=_is_poster(name, value), tag=tag, source="ilst", found=found)
     if name == b"\xa9xyz":
         text = value.decode("utf-8", errors="replace").rstrip("\x00")
         return [*embedded, *_gps_records(text, tag, "ilst")]
@@ -826,14 +800,7 @@ def _ilst_item(key: str, data: bytes, found: _Found) -> list[Record]:
     return [*embedded, Record("CONTAINER", field, key, text, text, "ilst")]
 
 
-def _embedded_records(
-    data: bytes,
-    *,
-    covr: bool,
-    tag: str,
-    source: str,
-    found: _Found,
-) -> list[Record]:
+def _embedded_records(data: bytes, *, covr: bool, tag: str, source: str, found: _Found) -> list[Record]:
     records: list[Record] = []
     image_poster = data.startswith((b"\xff\xd8", _PNG_SIGNATURE))
     if not image_poster:
@@ -900,9 +867,7 @@ def write_clean(source: Path, destination: Path, remove: set[tuple[str, str]]) -
     _brand, moov = read_moov(source)
     pieces, kept, dropped = _edit_moov(moov, movie, source, remove)
     _refuse_overlap(kept, dropped)
-    groups = [
-        _chunk_groups(piece.raw, piece.track.samples) for piece in pieces if piece.track is not None
-    ]
+    groups = [_chunk_groups(piece.raw, piece.track.samples) for piece in pieces if piece.track is not None]
     placed = _relative_offsets(groups)
     samples = _samples_in_file_order(groups)
     payload_len = sum(sample.length for sample in samples)
@@ -929,12 +894,7 @@ def _read_ftyp(path: Path) -> bytes:
         return _read_exact(handle, size)
 
 
-def _edit_moov(
-    moov: bytes,
-    movie: Movie,
-    source: Path,
-    remove: set[tuple[str, str]],
-) -> tuple[list[_Piece], list[Track], list[Track]]:
+def _edit_moov(moov: bytes, movie: Movie, source: Path, remove: set[tuple[str, str]]) -> tuple[list[_Piece], list[Track], list[Track]]:
     pieces: list[_Piece] = []
     kept: list[Track] = []
     dropped: list[Track] = []
@@ -998,12 +958,7 @@ def _edit_trak_box(raw: bytes, remove: set[tuple[str, str]]) -> bytes:
     return _box(b"trak", bytes(parts))
 
 
-def _drop_track(
-    source: Path,
-    track: Track,
-    remove: set[tuple[str, str]],
-    media: list[SampleRange],
-) -> bool:
+def _drop_track(source: Path, track: Track, remove: set[tuple[str, str]], media: list[SampleRange]) -> bool:
     if track.handler in _MEDIA_HANDLERS:
         return False
     if not track.handler:
@@ -1089,9 +1044,7 @@ def _edit_udta(payload: bytes, remove: set[tuple[str, str]]) -> bytes:
     return bytes(parts)
 
 
-def _edit_udta_item(
-    name: bytes, inner: bytes, raw: bytes, remove: set[tuple[str, str]]
-) -> bytes | None:
+def _edit_udta_item(name: bytes, inner: bytes, raw: bytes, remove: set[tuple[str, str]]) -> bytes | None:
     if _is_poster(name, inner) and _drop_poster(remove):
         return None
     pair = _udta_pair(name, inner)
@@ -1218,9 +1171,7 @@ def _edit_ilst(payload: bytes, keys: list[str], remove: set[tuple[str, str]]) ->
     return bytes(parts)
 
 
-def _edit_keyless_ilst_item(
-    name: bytes, inner: bytes, raw: bytes, remove: set[tuple[str, str]]
-) -> bytes | None:
+def _edit_keyless_ilst_item(name: bytes, inner: bytes, raw: bytes, remove: set[tuple[str, str]]) -> bytes | None:
     data = _child(inner, b"data")
     if data is None or len(data) < 8:
         return _edit_udta_item(name, inner, raw, remove)
@@ -1285,10 +1236,7 @@ def _chunk_groups(trak: bytes, samples: list[SampleRange]) -> list[list[SampleRa
     mdia = _child(payload, b"mdia") or b""
     minf = _child(mdia, b"minf") or b""
     stbl = _child(minf, b"stbl") or b""
-    counts = _samples_per_chunk(
-        _child(stbl, b"stsc") or b"",
-        len(_chunk_offsets(_child(stbl, b"stco"), _child(stbl, b"co64"))),
-    )
+    counts = _samples_per_chunk(_child(stbl, b"stsc") or b"", len(_chunk_offsets(_child(stbl, b"stco"), _child(stbl, b"co64"))))
     groups: list[list[SampleRange]] = []
     index = 0
     for count in counts:
@@ -1314,13 +1262,7 @@ def _samples_in_file_order(groups: list[list[list[SampleRange]]]) -> list[Sample
     return samples
 
 
-def _pack_moov(
-    pieces: list[_Piece],
-    groups: list[list[list[SampleRange]]],
-    placed: dict[int, int],
-    ftyp_len: int,
-    payload_len: int,
-) -> bytes:
+def _pack_moov(pieces: list[_Piece], groups: list[list[list[SampleRange]]], placed: dict[int, int], ftyp_len: int, payload_len: int) -> bytes:
     mdat_header = 16 if 8 + payload_len >= 0x100000000 else 8
     narrow = _assemble_moov(pieces, _chunk_tables(groups, placed, 0), False)
     base = ftyp_len + len(narrow) + mdat_header
@@ -1331,9 +1273,7 @@ def _pack_moov(
     return _assemble_moov(pieces, _chunk_tables(groups, placed, base), wide)
 
 
-def _chunk_tables(
-    groups: list[list[list[SampleRange]]], placed: dict[int, int], base: int
-) -> list[list[int]]:
+def _chunk_tables(groups: list[list[list[SampleRange]]], placed: dict[int, int], base: int) -> list[list[int]]:
     tables: list[list[int]] = []
     for chunks in groups:
         table: list[int] = []
@@ -1382,13 +1322,7 @@ def _offset_box(offsets: list[int], wide: bool) -> bytes:
     return _box(kind, body)
 
 
-def _stream_mdat(
-    source: Path,
-    destination: Path,
-    ftyp: bytes,
-    moov: bytes,
-    samples: list[SampleRange],
-) -> None:
+def _stream_mdat(source: Path, destination: Path, ftyp: bytes, moov: bytes, samples: list[SampleRange]) -> None:
     payload_len = sum(sample.length for sample in samples)
     with source.open("rb") as src, destination.open("wb") as out:
         out.write(ftyp)

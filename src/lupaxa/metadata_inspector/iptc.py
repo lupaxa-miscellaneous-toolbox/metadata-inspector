@@ -41,17 +41,7 @@ def read_iptc(segment: bytes) -> list[Record]:
     for resource_id, data in _resources(segment):
         if resource_id != IPTC_RESOURCE:
             if resource_id in THUMBNAIL_RESOURCES:
-                records.append(
-                    Record(
-                        "THUMBNAIL",
-                        "preview",
-                        f"8BIM-{resource_id}",
-                        f"{len(data)} bytes",
-                        f"{len(data)} bytes",
-                        "iptc-thumbnail",
-                        binary=True,
-                    )
-                )
+                records.append(Record("THUMBNAIL", "preview", f"8BIM-{resource_id}", f"{len(data)} bytes", f"{len(data)} bytes", "iptc-thumbnail", binary=True))
             continue
         records.extend(_datasets(data))
     return records
@@ -147,10 +137,4 @@ def _resources(segment: bytes) -> list[tuple[int, bytes]]:
 
 def _encode_resource(resource_id: int, data: bytes) -> bytes:
     padded = data + (b"\x00" if len(data) % 2 else b"")
-    return (
-        b"8BIM"
-        + struct.pack(">H", resource_id)
-        + b"\x00\x00"
-        + struct.pack(">I", len(data))
-        + padded
-    )
+    return b"8BIM" + struct.pack(">H", resource_id) + b"\x00\x00" + struct.pack(">I", len(data)) + padded

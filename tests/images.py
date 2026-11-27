@@ -128,9 +128,7 @@ def _iptc_segment() -> bytes:
     city = _dataset(2, 90, b"TestCity")
     rights = _dataset(2, 116, b"Copyright Test")
     body = city + rights
-    resource = (
-        b"8BIM" + struct.pack(">H", 0x0404) + b"\x00\x00" + struct.pack(">I", len(body)) + body
-    )
+    resource = b"8BIM" + struct.pack(">H", 0x0404) + b"\x00\x00" + struct.pack(">I", len(body)) + body
     return b"Photoshop 3.0\x00" + resource
 
 

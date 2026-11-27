@@ -16,10 +16,7 @@ PRECEDENCE = (
 _BUILTINS: dict[str, Profile] = {
     "metadata": Profile(
         name="metadata",
-        description=(
-            "Remove removable non-essential metadata and keep structural and "
-            "rendering information, including orientation and ICC profiles."
-        ),
+        description=("Remove removable non-essential metadata and keep structural and rendering information, including orientation and ICC profiles."),
         remove_classifications=frozenset({"high", "medium", "low", "informational"}),
         preserve_copyright=False,
         preserve_orientation=True,
@@ -43,10 +40,7 @@ _BUILTINS: dict[str, Profile] = {
     ),
     "anonymous": Profile(
         name="anonymous",
-        description=(
-            "Remove identifying metadata, including author and attribution fields. "
-            "The photograph itself may remain identifiable."
-        ),
+        description=("Remove identifying metadata, including author and attribution fields. The photograph itself may remain identifiable."),
         remove_classifications=frozenset({"high", "medium", "low"}),
         preserve_copyright=False,
         preserve_orientation=True,
@@ -56,10 +50,7 @@ _BUILTINS: dict[str, Profile] = {
     ),
     "minimal": Profile(
         name="minimal",
-        description=(
-            "Remove as much non-essential metadata as possible while keeping "
-            "orientation and colour information required for display."
-        ),
+        description=("Remove as much non-essential metadata as possible while keeping orientation and colour information required for display."),
         remove_classifications=frozenset({"high", "medium", "low", "informational"}),
         preserve_copyright=False,
         preserve_orientation=True,

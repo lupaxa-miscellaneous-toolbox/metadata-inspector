@@ -133,9 +133,7 @@ def test_custom_profile_removes_only_named_tags(tmp_path: Path) -> None:
     )
     photo = tmp_path / "holiday.jpg"
     photo.write_bytes(jpeg_bytes())
-    assert (
-        main(["clean", str(photo), "--config", str(config), "--profile", "serials", "--quiet"]) == 0
-    )
+    assert main(["clean", str(photo), "--config", str(config), "--profile", "serials", "--quiet"]) == 0
     cleaned = tmp_path / "holiday-clean.jpg"
     code = main(["check", str(cleaned), "--config", str(config), "--profile", "serials", "--quiet"])
     assert code == 0
@@ -147,9 +145,7 @@ def test_xmp_doctype_is_rejected() -> None:
         read_xmp(packet)
 
 
-def test_photograph_json_gains_empty_video_facts(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_photograph_json_gains_empty_video_facts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     photo = tmp_path / "still.jpg"
     photo.write_bytes(plain_jpeg())
     assert main(["scan", str(photo), "--json", "--quiet"]) == 0

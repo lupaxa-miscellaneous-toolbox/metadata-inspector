@@ -110,10 +110,7 @@ def inspect_segments(segments: list[Segment]) -> JpegParts:
     return JpegParts(records, thumbnail, icc_bytes, limitations)
 
 
-def rewrite_segments(
-    segments: list[Segment],
-    remove_fields: set[tuple[str, str]],
-) -> tuple[bytes, list[str]]:
+def rewrite_segments(segments: list[Segment], remove_fields: set[tuple[str, str]]) -> tuple[bytes, list[str]]:
     """Rewrite metadata segments and return JPEG bytes plus warnings."""
     warnings: list[str] = []
     output: list[bytes] = [b"\xff\xd8"]
@@ -139,11 +136,7 @@ def entropy_payload(data: bytes) -> bytes:
     return b""
 
 
-def _rewrite_segment(
-    segment: Segment,
-    remove_fields: set[tuple[str, str]],
-    warnings: list[str],
-) -> bytes | None:
+def _rewrite_segment(segment: Segment, remove_fields: set[tuple[str, str]], warnings: list[str]) -> bytes | None:
     if segment.marker == APP1 and segment.payload.startswith(b"Exif\x00\x00"):
         try:
             return rewrite_exif(load_exif(segment.payload), remove_fields)
@@ -170,9 +163,7 @@ def _rewrite_segment(
         try:
             return rewrite_iptc(segment.payload, fields, drop_thumbnail=drop_thumbnail)
         except IptcError:
-            warnings.append(
-                "IPTC could not be edited field by field, so the IPTC segment was removed"
-            )
+            warnings.append("IPTC could not be edited field by field, so the IPTC segment was removed")
             return None
     if segment.marker == APP2 and segment.payload.startswith(ICC_PREFIX):
         if ("ICC", "profile") in remove_fields:

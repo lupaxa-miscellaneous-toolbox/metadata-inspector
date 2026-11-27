@@ -186,9 +186,7 @@ def _keep_main(entry: TiffEntry, remove_fields: set[tuple[str, str]]) -> bool:
     return ("EXIF", name) not in remove_fields
 
 
-def _filter(
-    entries: list[TiffEntry], kind: str, remove_fields: set[tuple[str, str]]
-) -> list[TiffEntry]:
+def _filter(entries: list[TiffEntry], kind: str, remove_fields: set[tuple[str, str]]) -> list[TiffEntry]:
     family = "GPS" if kind == "gps" else "EXIF"
     ifd = "GPS" if kind == "gps" else "Exif"
     kept: list[TiffEntry] = []
@@ -203,15 +201,10 @@ def _filter(
 
 
 def _gps_reference_removed(name: str, remove_fields: set[tuple[str, str]]) -> bool:
-    for coordinate, reference in GPS_REFERENCE.items():
-        if reference == name and ("GPS", coordinate) in remove_fields:
-            return True
-    return False
+    return any(reference == name and ("GPS", coordinate) in remove_fields for coordinate, reference in GPS_REFERENCE.items())
 
 
-def _image_payloads(
-    data: bytes, entries: list[TiffEntry], endian: str
-) -> tuple[list[bytes], list[int]]:
+def _image_payloads(data: bytes, entries: list[TiffEntry], endian: str) -> tuple[list[bytes], list[int]]:
     offsets = _entry(entries, STRIP_OFFSETS)
     counts = _entry(entries, STRIP_COUNTS)
     if offsets is None or counts is None:
@@ -231,14 +224,7 @@ def _image_payloads(
     return blobs, count_values
 
 
-def _assemble(
-    endian: str,
-    main: list[TiffEntry],
-    exif_entries: list[TiffEntry],
-    gps_entries: list[TiffEntry],
-    strips: list[bytes],
-    counts: list[int],
-) -> bytes:
+def _assemble(endian: str, main: list[TiffEntry], exif_entries: list[TiffEntry], gps_entries: list[TiffEntry], strips: list[bytes], counts: list[int]) -> bytes:
     out = bytearray(b"II*\x00\x08\x00\x00\x00" if endian == "<" else b"MM\x00*\x00\x00\x00\x08")
     strip_entry = _entry(main, STRIP_OFFSETS) or _entry(main, TILE_OFFSETS)
     if strip_entry is None:
@@ -293,13 +279,7 @@ def _write_ifd(out: bytearray, entries: list[TiffEntry], endian: str) -> int:
     return start
 
 
-def _write_offsets(
-    out: bytearray,
-    patches: list[tuple[TiffEntry, int]],
-    tag: int,
-    offsets: list[int],
-    endian: str,
-) -> None:
+def _write_offsets(out: bytearray, patches: list[tuple[TiffEntry, int]], tag: int, offsets: list[int], endian: str) -> None:
     for entry, at in patches:
         if entry.tag != tag:
             continue
@@ -359,12 +339,7 @@ def _main_name(tag: int) -> str:
     return str(info.name)
 
 
-def _pie_values(
-    entries: list[TiffEntry],
-    endian: str,
-    *,
-    skip_structural: bool,
-) -> dict[int, object]:
+def _pie_values(entries: list[TiffEntry], endian: str, *, skip_structural: bool) -> dict[int, object]:
     values: dict[int, object] = {}
     for entry in entries:
         if skip_structural and entry.tag in STRUCTURAL.union({EXIF_POINTER, GPS_POINTER, SUBIFD}):

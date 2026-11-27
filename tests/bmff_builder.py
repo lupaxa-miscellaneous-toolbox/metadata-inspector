@@ -29,9 +29,7 @@ def movie(brand: bytes, moov_payload: bytes, mdat: bytes, *, moov_first: bool = 
 
 def udta(items: dict[bytes, str]) -> bytes:
     """Return a udta atom with one child for each user-data item."""
-    body = b"".join(
-        atom(kind, b"\x00\x00\x00\x00" + text.encode("utf-8")) for kind, text in items.items()
-    )
+    body = b"".join(atom(kind, b"\x00\x00\x00\x00" + text.encode("utf-8")) for kind, text in items.items())
     return atom(b"udta", body)
 
 
@@ -53,17 +51,7 @@ def children(payload: bytes) -> list[tuple[bytes, int, bytes]]:
 
 
 def mvhd(*, timescale: int, duration: int, creation: int, modification: int) -> bytes:
-    payload = struct.pack(
-        ">IIIIIIHH",
-        0,
-        creation,
-        modification,
-        timescale,
-        duration,
-        0x00010000,
-        0x0100,
-        0,
-    )
+    payload = struct.pack(">IIIIIIHH", 0, creation, modification, timescale, duration, 0x00010000, 0x0100, 0)
     payload += b"\x00" * 8
     payload += struct.pack(">9I", 0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000)
     payload += b"\x00" * 24 + struct.pack(">I", 2)
@@ -71,16 +59,7 @@ def mvhd(*, timescale: int, duration: int, creation: int, modification: int) -> 
 
 
 def track(
-    handler: bytes,
-    codec: bytes,
-    *,
-    enabled: bool = True,
-    width: int = 0,
-    height: int = 0,
-    channels: int = 0,
-    sample_rate: int = 0,
-    samples: bytes = b"",
-    external: bool = False,
+    handler: bytes, codec: bytes, *, enabled: bool = True, width: int = 0, height: int = 0, channels: int = 0, sample_rate: int = 0, samples: bytes = b"", external: bool = False
 ) -> tuple[bytes, bytes]:
     """Return one trak and the sample bytes assemble() will put in mdat."""
     flags = 0x7 if enabled else 0
@@ -121,15 +100,11 @@ def _set_stco(box: bytes, offset: int) -> bytes:
     kids = children(inner)
     if not kids:
         return box
-    rebuilt = b"".join(
-        _set_stco(inner[start : start + 8 + len(payload)], offset) for _kind, start, payload in kids
-    )
+    rebuilt = b"".join(_set_stco(inner[start : start + 8 + len(payload)], offset) for _kind, start, payload in kids)
     return atom(name, rebuilt)
 
 
-def multi_chunk(
-    handler: bytes, codec: bytes, chunks: list[bytes], **kwargs: int | bool
-) -> tuple[bytes, list[bytes]]:
+def multi_chunk(handler: bytes, codec: bytes, chunks: list[bytes], **kwargs: int | bool) -> tuple[bytes, list[bytes]]:
     """Return one trak whose sample table has one sample per chunk."""
     trak, _first = track(handler, codec, samples=b"\x00", **kwargs)
     sizes = b"".join(struct.pack(">I", len(chunk)) for chunk in chunks)
@@ -150,10 +125,7 @@ def _replace_child(box: bytes, kind: bytes, replacement: bytes) -> bytes:
     kids = children(inner)
     if not kids:
         return box
-    rebuilt = b"".join(
-        _replace_child(inner[start : start + 8 + len(payload)], kind, replacement)
-        for _child_name, start, payload in kids
-    )
+    rebuilt = b"".join(_replace_child(inner[start : start + 8 + len(payload)], kind, replacement) for _child_name, start, payload in kids)
     return atom(name, rebuilt)
 
 
@@ -169,19 +141,11 @@ def _set_stco_entries(box: bytes, offsets: list[int]) -> bytes:
     kids = children(inner)
     if not kids:
         return box
-    rebuilt = b"".join(
-        _set_stco_entries(inner[start : start + 8 + len(payload)], offsets)
-        for _child_name, start, payload in kids
-    )
+    rebuilt = b"".join(_set_stco_entries(inner[start : start + 8 + len(payload)], offsets) for _child_name, start, payload in kids)
     return atom(name, rebuilt)
 
 
-def assemble_ordered(
-    brand: bytes,
-    parts: list[bytes],
-    tracks: list[tuple[bytes, list[bytes]]],
-    order: list[tuple[int, int]],
-) -> bytes:
+def assemble_ordered(brand: bytes, parts: list[bytes], tracks: list[tuple[bytes, list[bytes]]], order: list[tuple[int, int]]) -> bytes:
     """Return a file whose chunks sit in mdat in the given track order."""
     payload = bytearray(b"".join(parts))
     for trak, _chunks in tracks:
@@ -207,12 +171,7 @@ def assemble_ordered(
     return ftyp + atom(b"moov", bytes(rebuilt)) + atom(b"mdat", b"".join(blobs))
 
 
-def assemble(
-    brand: bytes,
-    parts: list[bytes | tuple[bytes, bytes]],
-    *,
-    moov_first: bool = True,
-) -> bytes:
+def assemble(brand: bytes, parts: list[bytes | tuple[bytes, bytes]], *, moov_first: bool = True) -> bytes:
     """Return a file whose stco entries point at the packed sample bytes."""
     payload = bytearray()
     samples: list[bytes] = []

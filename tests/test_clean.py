@@ -9,13 +9,7 @@ import piexif
 from PIL import Image
 
 from lupaxa.metadata_inspector.catalog import rule_for
-from lupaxa.metadata_inspector.engine import (
-    clean_bytes,
-    detect_format,
-    entropy_payload,
-    inspect_bytes,
-    verify_clean,
-)
+from lupaxa.metadata_inspector.engine import clean_bytes, detect_format, entropy_payload, inspect_bytes, verify_clean
 from lupaxa.metadata_inspector.policy import builtin_profiles
 from tests.images import jpeg_bytes, plain_jpeg, png_bytes, tiff_bytes, webp_bytes
 
@@ -43,16 +37,12 @@ def test_public_jpeg_clean_keeps_pixels_and_copyright() -> None:
     original = jpeg_bytes()
     inspection = inspect_bytes(original, "holiday.jpg")
     profile = builtin_profiles()["public"]
-    cleaned, _warnings, limitations, pixels = clean_bytes(
-        original, inspection, profile, apply_orientation=False
-    )
+    cleaned, _warnings, limitations, pixels = clean_bytes(original, inspection, profile, apply_orientation=False)
     assert limitations == []
     assert cleaned is not None
     assert pixels is False
     assert entropy_payload(original) == entropy_payload(cleaned)
-    status, removed, preserved, limits = verify_clean(
-        original, cleaned, inspection, profile, pixels_modified=False
-    )
+    status, removed, preserved, limits = verify_clean(original, cleaned, inspection, profile, pixels_modified=False)
     assert status == "passed", limits
     assert "GPS coordinates" in removed
     assert "Camera serial number" in removed
@@ -74,13 +64,9 @@ def test_anonymous_profile_removes_attribution() -> None:
     original = jpeg_bytes()
     inspection = inspect_bytes(original, "holiday.jpg")
     profile = builtin_profiles()["anonymous"]
-    cleaned, warnings, limitations, _pixels = clean_bytes(
-        original, inspection, profile, apply_orientation=False
-    )
+    cleaned, warnings, limitations, _pixels = clean_bytes(original, inspection, profile, apply_orientation=False)
     assert cleaned is not None, limitations
-    assert any(
-        "attribution" in warning.lower() or "copyright" in warning.lower() for warning in warnings
-    )
+    assert any("attribution" in warning.lower() or "copyright" in warning.lower() for warning in warnings)
     checked = inspect_bytes(cleaned, "anon.jpg")
     remaining = {finding.id for finding in checked.findings}
     assert "exif.copyright" not in remaining
@@ -92,14 +78,10 @@ def test_png_and_webp_and_tiff_public_clean_preserve_pixels() -> None:
     for name, blob in (("png", png_bytes()), ("webp", webp_bytes()), ("tiff", tiff_bytes())):
         inspection = inspect_bytes(blob, f"photo.{name}")
         assert inspection.format == name
-        cleaned, _warnings, limitations, pixels = clean_bytes(
-            blob, inspection, profile, apply_orientation=False
-        )
+        cleaned, _warnings, limitations, pixels = clean_bytes(blob, inspection, profile, apply_orientation=False)
         assert cleaned is not None, (name, limitations)
         assert pixels is False
-        status, _removed, _preserved, limits = verify_clean(
-            blob, cleaned, inspection, profile, pixels_modified=False
-        )
+        status, _removed, _preserved, limits = verify_clean(blob, cleaned, inspection, profile, pixels_modified=False)
         assert status == "passed", (name, limits)
         before = Image.open(__import__("io").BytesIO(blob))
         after = Image.open(__import__("io").BytesIO(cleaned))
@@ -113,13 +95,9 @@ def test_malformed_jpeg_is_not_reported_as_cleaned(tmp_path: Path) -> None:
     inspection = inspect_bytes(source.read_bytes(), source.name)
     assert inspection.status in {"incomplete", "error", "unsupported"}
     profile = builtin_profiles()["public"]
-    cleaned, _warnings, limitations, _pixels = clean_bytes(
-        source.read_bytes(), inspection, profile, apply_orientation=False
-    )
+    cleaned, _warnings, limitations, _pixels = clean_bytes(source.read_bytes(), inspection, profile, apply_orientation=False)
     if cleaned is not None:
-        status, _removed, _preserved, _limits = verify_clean(
-            source.read_bytes(), cleaned, inspection, profile, pixels_modified=False
-        )
+        status, _removed, _preserved, _limits = verify_clean(source.read_bytes(), cleaned, inspection, profile, pixels_modified=False)
         assert status != "passed"
     else:
         assert limitations
